@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TelemetryGateway.Api/TelemetryGateway.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TelemetryGateway.Tests/TelemetryGateway.Tests.csproj" />
+  </Folder>
+</Solution>
