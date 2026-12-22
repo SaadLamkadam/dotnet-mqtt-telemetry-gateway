@@ -20,6 +20,12 @@ app.MapGet("/health", (TelemetryIngestionQueue queue) =>
         timestampUtc = DateTimeOffset.UtcNow,
     }));
 
+app.MapGet("/api/v1/rules", (ThresholdAlertEvaluator evaluator) =>
+{
+    var rules = evaluator.GetRules();
+    return Results.Ok(new { count = rules.Count, rules });
+});
+
 app.MapPost("/api/v1/telemetry/ingest", async (
     SensorReading reading,
     HttpRequest request,

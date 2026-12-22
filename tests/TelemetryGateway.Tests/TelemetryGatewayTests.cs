@@ -174,4 +174,36 @@ public sealed class TelemetryGatewayTests : IClassFixture<WebApplicationFactory<
         Assert.True(manifest.RecordCount >= 1);
         Assert.Equal(64, manifest.Sha256.Length);
     }
+
+    [Fact]
+    public async Task RulesEndpoint_ReturnsConfiguredThresholds()
+    {
+        var response = await _client.GetAsync("/api/v1/rules");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("temperature_c", body);
+        Assert.Contains("power_kw", body);
+    }
+
+    [Fact]
+    public async Task Ingest_TenantHeaderMismatch_ReturnsForbidden()
+    {
+        var reading = new SensorReading(
+            "site-target",
+            "meter-07",
+            $"mis-{Guid.NewGuid():N}",
+            "temperature_c",
+            21.0,
+            DateTimeOffset.UtcNow);
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/telemetry/ingest")
+        {
+            Content = JsonContent.Create(reading),
+        };
+        request.Headers.Add("X-Tenant-Site", "site-other");
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 }

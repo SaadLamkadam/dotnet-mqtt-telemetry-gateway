@@ -86,4 +86,6 @@ public sealed class ThresholdAlertEvaluator
 
         return queue.ToArray();
     }
+
+    public IReadOnlyList<ThresholdRule> GetRules() => _rules.Values.ToArray();
 }
