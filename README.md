@@ -46,3 +46,10 @@ dotnet test --nologo
 ```bash
 docker compose up --build
 ```
+
+## Design Decisions and Production Trade-Offs
+
+- **Why consecutive-breach alert windows?** Single-packet sensor or Wi-Fi dropouts create false positives and alert fatigue. Requiring consecutive breaches filters transient noise before paging operations.
+- **Why atomic `.tmp` write-then-rename plus SHA-256 manifests?** Managed file transfer (MFT) pollers can pick up half-written JSON files if a process crashes mid-write. Writing to `.tmp`, renaming atomically, and emitting a SHA-256 manifest guarantees downstream integrity.
+- **Why bounded `Channel<SensorReading>`?** Applies deterministic backpressure during broker reconnect bursts so memory stays bounded under load.
+- **In-memory vs multi-node production scaling:** `ConcurrentDictionary` keeps local `dotnet test` dependency-free. In a multi-replica production cluster, `IdempotencyStore` swaps cleanly to Redis `SET NX EX` (or a SQL unique index on `(SiteId, MessageId)`) and readings persist to partitioned SQL Server or PostgreSQL tables.

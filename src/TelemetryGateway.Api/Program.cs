@@ -34,6 +34,7 @@ app.MapPost("/api/v1/telemetry/ingest", async (
     TelemetryIngestionQueue queue,
     CancellationToken cancellationToken) =>
 {
+    // Step 1: Validate payload fields and reject non-finite numeric readings.
     if (string.IsNullOrWhiteSpace(reading.SiteId) ||
         string.IsNullOrWhiteSpace(reading.DeviceId) ||
         string.IsNullOrWhiteSpace(reading.MessageId) ||
@@ -44,6 +45,7 @@ app.MapPost("/api/v1/telemetry/ingest", async (
         return Results.BadRequest(new { error = "Invalid telemetry reading payload." });
     }
 
+    // Step 2: Enforce per-site tenant isolation via X-Tenant-Site header.
     var tenantHeader = request.Headers["X-Tenant-Site"].ToString();
     if (!string.IsNullOrWhiteSpace(tenantHeader) &&
         !string.Equals(tenantHeader, reading.SiteId, StringComparison.OrdinalIgnoreCase))
@@ -53,6 +55,7 @@ app.MapPost("/api/v1/telemetry/ingest", async (
             statusCode: StatusCodes.Status403Forbidden);
     }
 
+    // Step 3: Suppress duplicate deliveries (at-least-once MQTT/ESB retry safety).
     if (!idempotency.TryRegister(reading.SiteId, reading.MessageId, DateTimeOffset.UtcNow))
     {
         return Results.Ok(new IngestResponse(
@@ -63,7 +66,10 @@ app.MapPost("/api/v1/telemetry/ingest", async (
             AlertId: null));
     }
 
+    // Step 4: Evaluate consecutive-breach rules to filter transient sensor spikes.
     var alert = evaluator.Evaluate(reading);
+
+    // Step 5: Enqueue to bounded Channel for non-blocking background persistence.
     await queue.EnqueueAsync(reading, cancellationToken);
 
     return Results.Accepted(
